@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文本信息分析工具</title>
+    <!-- Tailwind CSS v3 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- SheetJS for Excel export -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Tailwind 配置 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#2563eb',
+                        secondary: '#4b5563',
+                        accent: '#3b82f6',
+                        light: '#f3f4f6',
+                        dark: '#1f2937'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif']
+                    },
+                    boxShadow: {
+                        'card': '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+                        'card-hover': '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)'
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .transition-all-300 {
+                transition: all 300ms ease-in-out;
+            }
+            .scrollbar-thin {
+                scrollbar-width: thin;
+            }
+            .scrollbar-thin::-webkit-scrollbar {
+                width: 6px;
+                height: 6px;
+            }
+            .scrollbar-thin::-webkit-scrollbar-track {
+                background: #f1f1f1;
+            }
+            .scrollbar-thin::-webkit-scrollbar-thumb {
+                background: #888;
+                border-radius: 3px;
+            }
+            .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+                background: #555;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen font-sans">
+    <div class="container mx-auto px-4 py-8 max-w-7xl">
+        <!-- 顶部标题 -->
+        <header class="mb-8 text-center">
+            <h1 class="text-3xl font-bold text-dark mb-2">文本信息分析工具</h1>
+            <p class="text-secondary">快速提取、分类和导出文本中的关键信息</p>
+        </header>
+
+        <!-- 主要内容区 -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- 左侧：文本输入区 -->
+            <div class="bg-white rounded-lg shadow-card p-6 transition-all-300 hover:shadow-card-hover">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold text-dark">文本输入</h2>
+                    <button id="clearTextBtn" class="text-sm text-red-500 hover:text-red-700 transition-all-300 flex items-center">
+                        <i class="fa fa-trash-o mr-1"></i> 清空
+                    </button>
+                </div>
+                <textarea 
+                    id="textInput" 
+                    class="w-full h-96 p-4 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all-300 resize-none scrollbar-thin"
+                    placeholder="请在此粘贴需要分析的文本内容..."
+                ></textarea>
+                <div class="mt-4 flex justify-between">
+                    <div class="text-sm text-secondary">
+                        <span id="charCount">0</span> 字符 | <span id="lineCount">0</span> 行
+                    </div>
+                    <button 
+                        id="analyzeBtn" 
+                        class="bg-primary hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition-all-300 flex items-center"
+                    >
+                        <i class="fa fa-search mr-2"></i> 分析文本
+                    </button>
+                </div>
+            </div>
+
+            <!-- 右侧：结果展示与控制区 -->
+            <div class="bg-white rounded-lg shadow-card p-6 transition-all-300 hover:shadow-card-hover">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold text-dark">分析结果</h2>
+                    <button 
+                        id="exportBtn" 
+                        class="text-sm bg-green-600 hover:bg-green-700 text-white font-medium py-2 px-4 rounded-lg transition-all-300 flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
+                        disabled
+                    >
+                        <i class="fa fa-download mr-1"></i> 导出Excel
+                    </button>
+                </div>
+
+                <!-- 信息类型选择区 -->
+                <div class="mb-6">
+                    <h3 class="text-lg font-medium text-dark mb-3">选择要显示的信息类型：</h3>
+                    <div id="infoTypesContainer" class="flex flex-wrap gap-3">
+                        <!-- 信息类型标签将通过JS动态生成 -->
+                    </div>
+                </div>
+
+                <!-- 结果展示区 -->
+                <div class="overflow-auto scrollbar-thin" style="max-height: 400px;">
+                    <table id="resultsTable" class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50 sticky top-0">
+                            <tr id="tableHeader">
+                                <!-- 表头将通过JS动态生成 -->
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody" class="bg-white divide-y divide-gray-200">
+                            <!-- 表格内容将通过JS动态生成 -->
+                            <tr>
+                                <td colspan="100%" class="py-8 text-center text-gray-500">
+                                    <i class="fa fa-info-circle mr-2"></i> 请输入文本并点击"分析文本"按钮
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 底部说明区 -->
+        <footer class="mt-8 bg-white rounded-lg shadow-card p-6 transition-all-300 hover:shadow-card-hover">
+            <h2 class="text-xl font-semibold text-dark mb-4">使用说明</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <h3 class="text-lg font-medium text-dark mb-2">功能特点</h3>
+                    <ul class="list-disc list-inside space-y-2 text-secondary">
+                        <li>智能识别文本中的姓名、电话号码、邮箱、班级等信息</li>
+                        <li>支持自定义选择需要显示的信息类型</li>
+                        <li>实时统计文本字符数和行数</li>
+                        <li>一键导出为Excel格式，方便进一步处理</li>
+                        <li>简洁直观的用户界面，操作便捷</li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="text-lg font-medium text-dark mb-2">使用方法</h3>
+                    <ol class="list-decimal list-inside space-y-2 text-secondary">
+                        <li>在左侧文本框中粘贴需要分析的文本内容</li>
+                        <li>点击"分析文本"按钮进行信息提取</li>
+                        <li>在右侧选择需要显示的信息类型</li>
+                        <li>查看分析结果表格</li>
+                        <li>点击"导出Excel"按钮将结果导出为Excel文件</li>
+                    </ol>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- 加载动画 -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white p-6 rounded-lg shadow-lg flex flex-col items-center">
+            <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mb-4"></div>
+            <p class="text-dark font-medium">正在分析文本，请稍候...</p>
+        </div>
+    </div>
+
+    <!-- 通知提示 -->
+    <div id="notification" class="fixed bottom-4 right-4 bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 z-50 flex items-center">
+        <i id="notificationIcon" class="fa fa-check-circle mr-2"></i>
+        <span id="notificationMessage"></span>
+    </div>
+
+    <script>
+        // 全局变量
+        let extractedData = [];
+        let selectedInfoTypes = new Set();
+        let allInfoTypes = new Set();
+        
+        // DOM元素
+        const textInput = document.getElementById('textInput');
+        const charCount = document.getElementById('charCount');
+        const lineCount = document.getElementById('lineCount');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const clearTextBtn = document.getElementById('clearTextBtn');
+        const exportBtn = document.getElementById('exportBtn');
+        const infoTypesContainer = document.getElementById('infoTypesContainer');
+        const tableHeader = document.getElementById('tableHeader');
+        const tableBody = document.getElementById('tableBody');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const notification = document.getElementById('notification');
+        const notificationIcon = document.getElementById('notificationIcon');
+        const notificationMessage = document.getElementById('notificationMessage');
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            // 文本输入事件监听
+            textInput.addEventListener('input', updateTextStats);
+            
+            // 按钮事件监听
+            analyzeBtn.addEventListener('click', analyzeText);
+            clearTextBtn.addEventListener('click', clearText);
+            exportBtn.addEventListener('click', exportToExcel);
+            
+            // 初始化文本统计
+            updateTextStats();
+        });
+
+        // 更新文本统计信息
+        function updateTextStats() {
+            const text = textInput.value;
+            charCount.textContent = text.length;
+            lineCount.textContent = text.split('\n').length;
+        }
+
+        // 清空文本
+        function clearText() {
+            textInput.value = '';
+            updateTextStats();
+            resetResults();
+            showNotification('文本已清空', 'info');
+        }
+
+        // 重置结果区域
+        function resetResults() {
+            extractedData = [];
+            selectedInfoTypes.clear();
+            allInfoTypes.clear();
+            
+            // 清空信息类型选择区
+            infoTypesContainer.innerHTML = '';
+            
+            // 重置表格
+            tableHeader.innerHTML = '';
+            tableBody.innerHTML = `
+                <tr>
+                    <td colspan="100%" class="py-8 text-center text-gray-500">
+                        <i class="fa fa-info-circle mr-2"></i> 请输入文本并点击"分析文本"按钮
+                    </td>
+                </tr>
+            `;
+            
+            // 禁用导出按钮
+            exportBtn.disabled = true;
+        }
+
+        // 分析文本
+        function analyzeText() {
+            const text = textInput.value.trim();
+            if (!text) {
+                showNotification('请输入要分析的文本', 'error');
+                return;
+            }
+            
+            // 显示加载动画
+            loadingOverlay.classList.remove('hidden');
+            
+            // 使用setTimeout模拟异步处理，避免UI阻塞
+            setTimeout(() => {
+                try {
+                    // 提取信息
+                    extractedData = extractInfoFromText(text);
+                    
+                    // 获取所有信息类型
+                    allInfoTypes.clear();
+                    extractedData.forEach(item => {
+                        Object.keys(item).forEach(key => {
+                            allInfoTypes.add(key);
+                        });
+                    });
+                    
+                    // 更新UI
+                    updateInfoTypeCheckboxes();
+                    updateResultsTable();
+                    
+                    // 启用导出按钮
+                    exportBtn.disabled = false;
+                    
+                    showNotification(`成功提取 ${extractedData.length} 条记录`, 'success');
+                } catch (error) {
+                    console.error('分析文本时出错:', error);
+                    showNotification('分析文本时出错，请重试', 'error');
+                } finally {
+                    // 隐藏加载动画
+                    loadingOverlay.classList.add('hidden');
+                }
+            }, 800); // 模拟处理时间
+        }
+
+        // 从文本中提取信息
+        function extractInfoFromText(text) {
+            const lines = text.split('\n').filter(line => line.trim() !== '');
+            const results = [];
+            
+            // 定义正则表达式模式
+            const patterns = {
+                // 姓名：中文姓名（2-6个汉字）
+                name: /[\u4e00-\u9fa5]{2,6}/,
+                
+                // 手机号码：中国大陆手机号
+                phone: /1[3-9]\d{9}/,
+                
+                // 邮箱：通用邮箱格式
+                email: /[\w.-]+@[\w.-]+\.\w+/,
+                
+                // 班级：匹配"XX班"、"XX年级XX班"等格式
+                class: /(\d+[年级班]|\d+[年级]\d+[班])/,
+                
+                // 性别：匹配"男"或"女"
+                gender: /[男女]/,
+                
+                // 年龄：匹配"XX岁"或纯数字后跟"岁"
+                age: /(\d{1,3})岁?/,
+                
+                // 身份证号：18位身份证号
+                idCard: /[1-9]\d{5}(18|19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\d{3}[\dXx]/,
+                
+                // 地址：匹配包含省市区县街道等关键词的地址
+                address: /[\u4e00-\u9fa5]+[省市自治区]\s*[\u4e00-\u9fa5]+[市州盟]\s*[\u4e00-\u9fa5]+[区县市旗]\s*[\u4e00-\u9fa5]+[乡镇街道](?:\s*[\u4e00-\u9fa5]+[路街道巷弄])*(?:\s*\d+号?)?(?:\s*[\u4e00-\u9fa5]+[楼座栋])?(?:\s*\d+[单元])?(?:\s*\d+[室房])?/,
+                
+                // QQ号：5-11位数字
+                qq: /[1-9]\d{4,10}/,
+                
+                // 微信号：字母开头，包含字母、数字、下划线、减号或点，6-20个字符
+                wechat: /[a-zA-Z][a-zA-Z0-9_-]{5,19}/
+            };
+            
+            // 逐行分析文本
+            lines.forEach((line, index) => {
+                const extractedInfo = {
+                    lineNumber: index + 1,
+                    originalText: line
+                };
+                
+                // 应用各种模式匹配
+                Object.entries(patterns).forEach(([type, pattern]) => {
+                    const match = line.match(pattern);
+                    if (match) {
+                        // 对于年龄，只提取数字部分
+                        if (type === 'age' && match[1]) {
+                            extractedInfo[type] = match[1];
+                        } else {
+                            extractedInfo[type] = match[0];
+                        }
+                    }
+                });
+                
+                results.push(extractedInfo);
+            });
+            
+            return results;
+        }
+
+        // 更新信息类型选择框
+        function updateInfoTypeCheckboxes() {
+            infoTypesContainer.innerHTML = '';
+            
+            // 转换Set为数组并排序
+            const sortedTypes = Array.from(allInfoTypes).sort();
+            
+            sortedTypes.forEach(type => {
+                // 创建复选框容器
+                const checkboxContainer = document.createElement('div');
+                checkboxContainer.className = 'flex items-center';
+                
+                // 创建复选框
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.id = `type-${type}`;
+                checkbox.className = 'info-type-checkbox h-4 w-4 text-primary focus:ring-primary border-gray-300 rounded';
+                checkbox.value = type;
+                checkbox.checked = true; // 默认选中
+                
+                // 创建标签
+                const label = document.createElement('label');
+                label.htmlFor = `type-${type}`;
+                label.className = 'ml-2 block text-sm text-gray-700 capitalize';
+                label.textContent = formatInfoTypeName(type);
+                
+                // 添加事件监听
+                checkbox.addEventListener('change', handleInfoTypeChange);
+                
+                // 组装并添加到容器
+                checkboxContainer.appendChild(checkbox);
+                checkboxContainer.appendChild(label);
+                infoTypesContainer.appendChild(checkboxContainer);
+                
+                // 添加到选中集合
+                selectedInfoTypes.add(type);
+            });
+        }
+
+        // 处理信息类型选择变化
+        function handleInfoTypeChange(event) {
+            const type = event.target.value;
+            
+            if (event.target.checked) {
+                selectedInfoTypes.add(type);
+            } else {
+                selectedInfoTypes.delete(type);
+            }
+            
+            updateResultsTable();
+        }
+
+        // 格式化信息类型名称
+        function formatInfoTypeName(type) {
+            const typeNames = {
+                name: '姓名',
+                phone: '电话号码',
+                email: '邮箱',
+                class: '班级',
+                gender: '性别',
+                age: '年龄',
+                idCard: '身份证号',
+                address: '地址',
+                qq: 'QQ号',
+                wechat: '微信号',
+                lineNumber: '行号',
+                originalText: '原始文本'
+            };
+            
+            return typeNames[type] || type;
+        }
+
+        // 更新结果表格
+        function updateResultsTable() {
+            // 清空表格
+            tableHeader.innerHTML = '';
+            tableBody.innerHTML = '';
+            
+            // 如果没有选中任何信息类型
+            if (selectedInfoTypes.size === 0) {
+                tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="100%" class="py-8 text-center text-gray-500">
+                            <i class="fa fa-info-circle mr-2"></i> 请至少选择一种信息类型
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            // 创建表头
+            selectedInfoTypes.forEach(type => {
+                const th = document.createElement('th');
+                th.className = 'px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider';
+                th.textContent = formatInfoTypeName(type);
+                tableHeader.appendChild(th);
+            });
+            
+            // 创建表格内容
+            if (extractedData.length === 0) {
+                const tr = document.createElement('tr');
+                const td = document.createElement('td');
+                td.className = 'px-6 py-4 whitespace-nowrap text-sm text-gray-500';
+                td.textContent = '未提取到任何信息';
+                td.colSpan = selectedInfoTypes.size;
+                tr.appendChild(td);
+                tableBody.appendChild(tr);
+            } else {
+                extractedData.forEach(item => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-gray-50 transition-all-300';
+                    
+                    selectedInfoTypes.forEach(type => {
+                        const td = document.createElement('td');
+                        td.className = 'px-6 py-4 whitespace-nowrap text-sm text-gray-900';
+                        td.textContent = item[type] || '-';
+                        tr.appendChild(td);
+                    });
+                    
+                    tableBody.appendChild(tr);
+                });
+            }
+        }
+
+        // 导出为Excel
+        function exportToExcel() {
+            if (extractedData.length === 0 || selectedInfoTypes.size === 0) {
+                showNotification('没有可导出的数据', 'error');
+                return;
+            }
+            
+            try {
+                // 准备导出数据
+                const exportData = extractedData.map(item => {
+                    const row = {};
+                    selectedInfoTypes.forEach(type => {
+                        row[formatInfoTypeName(type)] = item[type] || '';
+                    });
+                    return row;
+                });
+                
+                // 创建工作簿
+                const wb = XLSX.utils.book_new();
+                const ws = XLSX.utils.json_to_sheet(exportData);
+                
+                // 添加工作表到工作簿
+                XLSX.utils.book_append_sheet(wb, ws, '提取的信息');
+                
+                // 生成Excel文件并下载
+                const fileName = `文本分析结果_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.xlsx`;
+                XLSX.writeFile(wb, fileName);
+                
+                showNotification('Excel文件已成功导出', 'success');
+            } catch (error) {
+                console.error('导出Excel时出错:', error);
+                showNotification('导出Excel时出错，请重试', 'error');
+            }
+        }
+
+        // 显示通知
+        function showNotification(message, type = 'info') {
+            // 设置通知类型样式和图标
+            switch (type) {
+                case 'success':
+                    notification.className = 'fixed bottom-4 right-4 bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg transform opacity-100 transition-all duration-300 z-50 flex items-center';
+                    notificationIcon.className = 'fa fa-check-circle mr-2';
+                    break;
+                case 'error':
+                    notification.className = 'fixed bottom-4 right-4 bg-red-500 text-white px-6 py-3 rounded-lg shadow-lg transform opacity-100 transition-all duration-300 z-50 flex items-center';
+                    notificationIcon.className = 'fa fa-exclamation-circle mr-2';
+                    break;
+                case 'info':
+                default:
+                    notification.className = 'fixed bottom-4 right-4 bg-blue-500 text-white px-6 py-3 rounded-lg shadow-lg transform opacity-100 transition-all duration-300 z-50 flex items-center';
+                    notificationIcon.className = 'fa fa-info-circle mr-2';
+                    break;
+            }
+            
+            // 设置消息内容
+            notificationMessage.textContent = message;
+            
+            // 显示通知
+            notification.classList.remove('translate-y-20', 'opacity-0');
+            notification.classList.add('translate-y-0', 'opacity-100');
+            
+            // 3秒后自动隐藏
+            setTimeout(() => {
+                notification.classList.remove('translate-y-0', 'opacity-100');
+                notification.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
